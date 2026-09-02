@@ -1,0 +1,14 @@
+project:
+  output-dir: _docs
+
+website:
+  title: "fastlink"
+  site-url: "https://tbrakwah.github.io/fastlink"
+  description: "FastLink delivery-management platform"
+  repo-branch: main
+  repo-url: "https://github.com/tbrakwah/fastlink"
+
+format-links:
+  - html
+  - format: commonmark
+    text: Markdown

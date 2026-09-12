@@ -4,8 +4,9 @@
 
 # %% auto #0
 __all__ = ['CUSTOMER_SMS_STATUSES', 'VALID_TRANSITIONS', 'DeliveryError', 'update_driver_location', 'create_delivery',
-           'get_delivery_detail', 'list_deliveries_for_org', 'list_active_drivers_for_org',
-           'list_deliveries_for_driver', 'assign_driver', 'set_delivery_status']
+           'get_delivery_detail', 'list_deliveries_for_org', 'list_recent_events_for_org',
+           'list_active_drivers_for_org', 'list_driver_positions_for_org', 'list_deliveries_for_driver',
+           'assign_driver', 'set_delivery_status']
 
 # %% ../nbs/07_delivery.ipynb #70648c63
 import os
@@ -103,6 +104,21 @@ def list_deliveries_for_org(db, org_id: int) -> list[dict]:
         org_id=org_id,
     )
 
+# %% ../nbs/07_delivery.ipynb #a50acc96
+def list_recent_events_for_org(db, org_id: int, limit: int = 10) -> list[dict]:
+    "Recent delivery-status events across the org's deliveries, newest first — powers the dashboard's notification bell. Reuses `delivery_event`'s existing audit trail rather than a separate notifications table."
+    return db.q(
+        """
+        select e.id, e.delivery_id, e.status, e.created_at
+        from delivery_event e
+        join delivery d on d.id = e.delivery_id
+        where d.org_id = :org_id
+        order by e.id desc
+        limit :limit
+        """,
+        org_id=org_id, limit=limit,
+    )
+
 # %% ../nbs/07_delivery.ipynb #e0ceb546
 def list_active_drivers_for_org(db, org_id: int) -> list[dict]:
     return db.q(
@@ -112,6 +128,27 @@ def list_active_drivers_for_org(db, org_id: int) -> list[dict]:
         join driver dr on dr.id = m.driver_id
         where m.org_id = :org_id and m.status = 'active'
         order by dr.id
+        """,
+        org_id=org_id,
+    )
+
+# %% ../nbs/07_delivery.ipynb #12d3382b
+def list_driver_positions_for_org(db, org_id: int) -> list[dict]:
+    "One row per active driver: latest known position (nullable, if never reported) and current in-progress delivery, if any, including that delivery's pickup/dropoff (for drawing the fleet map's per-driver route lines)."
+    return db.q(
+        """
+        select distinct on (dr.id)
+               dr.id as driver_id, dr.name, dr.phone_number,
+               ST_Y(dl.point) as lat, ST_X(dl.point) as lng, dl.recorded_at,
+               d.id as delivery_id, d.status as delivery_status,
+               ST_Y(d.pickup_point) as pickup_lat, ST_X(d.pickup_point) as pickup_lng,
+               ST_Y(d.dropoff_point) as dropoff_lat, ST_X(d.dropoff_point) as dropoff_lng
+        from org_driver_membership m
+        join driver dr on dr.id = m.driver_id
+        left join driver_location dl on dl.driver_id = dr.id and dl.org_id = m.org_id
+        left join delivery d on d.driver_id = dr.id and d.org_id = m.org_id and d.status != 'delivered'
+        where m.org_id = :org_id and m.status = 'active'
+        order by dr.id, d.id desc nulls last
         """,
         org_id=org_id,
     )

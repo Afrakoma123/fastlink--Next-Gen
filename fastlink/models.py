@@ -25,6 +25,8 @@ class Organisation:
     name: str = None
     contact_phone: str = None
     contact_email: str = None
+    username: str = None  # login username for the org's own dashboard access
+    password_hash: str = None  # PBKDF2 hash, see `fastlink.org_auth`
     created_at: str = None
 
 # %% ../nbs/01_models.ipynb #a47d775c
@@ -120,6 +122,12 @@ _GEO_AND_CONSTRAINTS = [
     "ALTER TABLE delivery_event ADD CONSTRAINT fk_devt_delivery FOREIGN KEY (delivery_id) REFERENCES delivery(id)",
     "ALTER TABLE driver_location ADD CONSTRAINT fk_dloc_driver FOREIGN KEY (driver_id) REFERENCES driver(id)",
     "ALTER TABLE driver_location ADD CONSTRAINT fk_dloc_org FOREIGN KEY (org_id) REFERENCES organisation(id)",
+    # fastsql's create(transform=True) doesn't add new columns to an already-existing table on
+    # Postgres (unlike its SQLite backend), so newly added Organisation fields need the same
+    # explicit ALTER treatment as the geometry columns above.
+    "ALTER TABLE organisation ADD COLUMN IF NOT EXISTS username character varying",
+    "ALTER TABLE organisation ADD COLUMN IF NOT EXISTS password_hash character varying",
+    "ALTER TABLE organisation ADD CONSTRAINT uq_org_username UNIQUE (username)",
 ]
 
 # %% ../nbs/01_models.ipynb #3d99bdc7
